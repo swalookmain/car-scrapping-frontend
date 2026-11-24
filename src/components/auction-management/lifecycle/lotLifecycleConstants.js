@@ -38,6 +38,20 @@ export const defaultPaymentDueDate = () => {
 
 export const hasAction = (actions, key) => Array.isArray(actions) && actions.includes(key);
 
+/** One plain-language line per step, shown above its form in the lot workspace */
+export const STEP_HELP = {
+  [LIFECYCLE_ACTIONS.UPDATE_LOT_STATUS]:
+    'Tell us what happened to this lot in the auction. Choose Deal Done if you won it.',
+  [LIFECYCLE_ACTIONS.UPDATE_PAYMENT]:
+    'Add each payment you make for this lot. Keep going until "Left to pay" is 0.',
+  [LIFECYCLE_ACTIONS.UPDATE_DELIVERY]:
+    'Add the delivery order number and the last date you can lift the vehicles.',
+  [LIFECYCLE_ACTIONS.ADD_GATE_PASS]:
+    'Upload the gate pass. Vehicles can enter your yard only after this.',
+  [LIFECYCLE_ACTIONS.ADD_RCM]:
+    'Optional. Add the RCM challan only if it applies to this purchase.',
+};
+
 /** Visual style per journey step state (see backend lot-journey.util.ts) */
 export const JOURNEY_STATE_STYLES = {
   DONE: { bg: '#e8f5e9', color: '#2e7d32', label: 'Done' },

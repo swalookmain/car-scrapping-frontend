@@ -638,7 +638,7 @@ const AuctionViewModal = ({
                         yardBlockedReason={lot.yardBlockedReason}
                         onAction={
                           onLifecycleAction
-                            ? (action) => onLifecycleAction(auctionId, action)
+                            ? (action) => onLifecycleAction(auctionId, action, String(lotId))
                             : undefined
                         }
                         onGoToYard={onGoToYard}

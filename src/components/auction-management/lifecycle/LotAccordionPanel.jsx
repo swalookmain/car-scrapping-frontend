@@ -1,14 +1,19 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Box, Chip, Paper, Typography } from '@mui/material';
 import LockIcon from '@mui/icons-material/Lock';
 import { OUTCOME_COLORS } from './lotLifecycleConstants';
+import { LotPanelBareContext } from './lotPanelContext';
 
 const LotAccordionPanel = ({
   lot,
   children,
   subtitle,
 }) => {
+  const bare = useContext(LotPanelBareContext);
   const lotId = lot._id || lot.id;
+  if (bare) {
+    return <Box data-lot-id={lotId}>{children}</Box>;
+  }
   const status = lot.outcomeStatus || 'PENDING';
   const colors = OUTCOME_COLORS[status] || OUTCOME_COLORS.PENDING;
   const locked = lot.locked;

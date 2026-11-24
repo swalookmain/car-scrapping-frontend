@@ -38,7 +38,7 @@ import NormalModal from '../../ui/NormalModal';
 import ConfirmDialog from '../../ui/ConfirmDialog';
 import { auctionsApi } from '../../services/api';
 import inputSx from '../../services/inputStyles';
-import LotLifecycleModal from './lifecycle/LotLifecycleModal';
+import LotWorkspaceModal from './lifecycle/LotWorkspaceModal';
 import { NEXT_STEP_COLORS } from './lifecycle/lotLifecycleConstants';
 import AuthorizationLetterWizard from '../authorization-letters/AuthorizationLetterWizard';
 import AuthorizationLetterStatus from '../authorization-letters/AuthorizationLetterStatus';
@@ -166,8 +166,7 @@ const AuctionTable = () => {
   const [openViewModal, setOpenViewModal] = useState(false);
   const [viewAuction, setViewAuction] = useState(null);
   const [initialAuctionStepPayload, setInitialAuctionStepPayload] = useState(null);
-  const [viewInitialStep, setViewInitialStep] = useState(0);
-  const [lifecycleModal, setLifecycleModal] = useState({ open: false, action: null, auctionId: null });
+  const [workspace, setWorkspace] = useState({ open: false, auctionId: null, lotId: null, action: null });
   const [authLetterWizard, setAuthLetterWizard] = useState({ open: false, auctionId: null });
   const [letterPreview, setLetterPreview] = useState({ open: false, html: '', loading: false });
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -184,7 +183,7 @@ const AuctionTable = () => {
     setImagesByLotIndex({});
     setCopyCommon(false);
     setInitialAuctionStepPayload(null);
-    setLifecycleModal({ open: false, action: null, auctionId: null });
+    setWorkspace({ open: false, auctionId: null, lotId: null, action: null });
     setCommonVehicle({
       vehicleType: 'CAR',
       make: '',
@@ -225,15 +224,23 @@ const AuctionTable = () => {
     },
   });
 
-  /** Opens the auction view on the "Lots & steps" tab where each lot shows its journey */
-  const openManageSteps = useCallback(async (row) => {
+  /** Opens the lot workspace: pick a lot, then follow its steps one by one */
+  const openManageSteps = useCallback((row) => {
+    setWorkspace({
+      open: true,
+      auctionId: row._id || row.id,
+      lotId: row.nextStep?.lotId || null,
+      action: null,
+    });
+  }, []);
+
+  const openAuctionView = useCallback(async (row) => {
     try {
       const res = await auctionsApi.getById(row._id || row.id);
-      setViewInitialStep(2);
       setViewAuction(res?.data || res);
       setOpenViewModal(true);
     } catch (err) {
-      console.error('Failed to load auction for lot steps', err);
+      console.error('Failed to load auction', err);
       toast.error(err?.response?.data?.message || 'Failed to load auction');
     }
   }, []);
@@ -242,22 +249,26 @@ const AuctionTable = () => {
     (row) => {
       const next = row?.nextStep;
       if (!next) return;
-      if (next.action) {
-        setLifecycleModal({ open: true, action: next.action, auctionId: row._id || row.id });
-      } else if (next.key === 'READY_FOR_YARD') {
+      if (next.key === 'READY_FOR_YARD') {
         navigate('/yard');
+      } else if (next.action) {
+        setWorkspace({
+          open: true,
+          auctionId: row._id || row.id,
+          lotId: next.lotId || null,
+          action: next.action,
+        });
       } else {
-        openManageSteps(row);
+        openAuctionView(row);
       }
     },
-    [navigate, openManageSteps],
+    [navigate, openAuctionView],
   );
 
-  const handleLifecycleActionFromView = useCallback((id, action) => {
+  const handleLifecycleActionFromView = useCallback((id, action, lotId) => {
     setOpenViewModal(false);
     setViewAuction(null);
-    setViewInitialStep(0);
-    setLifecycleModal({ open: true, action, auctionId: id });
+    setWorkspace({ open: true, auctionId: id, lotId: lotId || null, action: action || null });
   }, []);
 
   const rows = useMemo(() => {
@@ -375,6 +386,7 @@ const AuctionTable = () => {
         const v = list[i];
         if (!v) return { ...INITIAL_VEHICLE };
         return {
+          id: v._id || v.id || undefined,
           vehicleType: v.vehicleType || 'CAR',
           make: v.make || '',
           model: v.model || v.vehicleModel || '',
@@ -510,6 +522,7 @@ const AuctionTable = () => {
         vehicles: list.map((v) => {
           const plate = (v.vehicleNumber || '').trim() || undefined;
           return {
+            ...(v.id ? { id: v.id } : {}),
             vehicleType: v.vehicleType,
             make: v.make,
             model: v.model,
@@ -524,6 +537,15 @@ const AuctionTable = () => {
       };
       const batchRes = await auctionsApi.addVehiclesBatch(lot.id, payload);
       const savedList = Array.isArray(batchRes?.data) ? batchRes.data : Array.isArray(batchRes) ? batchRes : [];
+      // Remember saved ids so the next save updates these vehicles in place.
+      setVehiclesByLotIndex((prev) => {
+        const cur = Array.isArray(prev[lotIdx]) ? [...prev[lotIdx]] : [];
+        savedList.forEach((sv, i) => {
+          const sid = sv?._id || sv?.id;
+          if (sid && cur[i]) cur[i] = { ...cur[i], id: sid };
+        });
+        return { ...prev, [lotIdx]: cur };
+      });
       const imgsForLot = imagesByLotIndex[lotIdx] || [];
       for (let vi = 0; vi < savedList.length; vi += 1) {
         const vehicleId = savedList[vi]?._id || savedList[vi]?.id;
@@ -789,16 +811,17 @@ const AuctionTable = () => {
         </MenuItem>
       </Menu>
 
-      <LotLifecycleModal
-        open={lifecycleModal.open}
+      <LotWorkspaceModal
+        open={workspace.open}
         onClose={() => {
-          setLifecycleModal({ open: false, action: null, auctionId: null });
+          setWorkspace({ open: false, auctionId: null, lotId: null, action: null });
           queryClient.invalidateQueries({ queryKey: ['auctions'] });
         }}
-        auctionId={lifecycleModal.auctionId}
-        actionType={lifecycleModal.action}
+        auctionId={workspace.auctionId}
+        initialLotId={workspace.lotId}
+        initialAction={workspace.action}
         onGoToYard={() => {
-          setLifecycleModal({ open: false, action: null, auctionId: null });
+          setWorkspace({ open: false, auctionId: null, lotId: null, action: null });
           navigate('/yard');
         }}
         onCreateAuthLetter={(auctionId) =>
@@ -1589,13 +1612,11 @@ const AuctionTable = () => {
       <AuctionViewModal
         open={openViewModal}
         auction={viewAuction}
-        initialStep={viewInitialStep}
         onLifecycleAction={handleLifecycleActionFromView}
         onGoToYard={() => navigate('/yard')}
         onClose={() => {
           setOpenViewModal(false);
           setViewAuction(null);
-          setViewInitialStep(0);
           queryClient.invalidateQueries({ queryKey: ['auctions'] });
         }}
         onCreateAuthLetter={(id) => setAuthLetterWizard({ open: true, auctionId: id })}
