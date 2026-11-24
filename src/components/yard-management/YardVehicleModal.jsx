@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import NormalModal from '../../ui/NormalModal';
 import { yardApi } from '../../services/api';
 import inputSx from '../../services/inputStyles';
+import FlowTrail from '../common/FlowTrail';
 import { booksDateInputProps, useBooksDateBounds } from '../../hooks/useBooksDateBounds';
 import { YARD_STATUS_LABELS, YARD_NEXT_STATUSES } from './yardConstants';
 
@@ -142,6 +143,15 @@ const YardVehicleModal = ({ open, item, zones, onClose, onSaved }) => {
       title={`Yard — ${item?.registrationNumber || 'Vehicle'}`}
       maxWidth="md"
     >
+      {item?.sourceType === 'AUCTION' && (
+        <FlowTrail
+          current={
+            status === 'DISMANTLING_IN_PROGRESS' || status === 'DISMANTLED' || status === 'EXITED'
+              ? 'DISMANTLING'
+              : 'YARD'
+          }
+        />
+      )}
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         Status: <strong>{YARD_STATUS_LABELS[status] || status}</strong>
         {item?.currentZoneId?.name ? ` · Zone: ${item.currentZoneId.name}` : ''}

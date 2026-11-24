@@ -37,3 +37,33 @@ export const defaultPaymentDueDate = () => {
 };
 
 export const hasAction = (actions, key) => Array.isArray(actions) && actions.includes(key);
+
+/** Visual style per journey step state (see backend lot-journey.util.ts) */
+export const JOURNEY_STATE_STYLES = {
+  DONE: { bg: '#e8f5e9', color: '#2e7d32', label: 'Done' },
+  CURRENT: { bg: '#e3f2fd', color: '#1565c0', label: 'Next' },
+  PENDING: { bg: '#fffde7', color: '#8d6e00', label: 'Available' },
+  LOCKED: { bg: '#f5f5f5', color: '#757575', label: 'Locked' },
+  NOT_APPLICABLE: { bg: '#eceff1', color: '#78909c', label: 'Not needed' },
+};
+
+/** Maps a backend nextStep key to the FlowTrail stage it belongs to */
+export const NEXT_STEP_TO_TRAIL_STAGE = {
+  LOT_STATUS: 'AUCTION',
+  PAYMENT: 'PAYMENT',
+  DELIVERY: 'DELIVERY',
+  GATE_PASS: 'GATE_PASS',
+  READY_FOR_YARD: 'YARD',
+};
+
+/** Colour for the "Next step" chip shown in the auction table */
+export const NEXT_STEP_COLORS = {
+  LOT_STATUS: { bg: '#f5f5f5', color: '#424242' },
+  PAYMENT: { bg: '#fff3e0', color: '#e65100' },
+  DELIVERY: { bg: '#e3f2fd', color: '#1565c0' },
+  GATE_PASS: { bg: '#ede7f6', color: '#4527a0' },
+  READY_FOR_YARD: { bg: '#e8f5e9', color: '#2e7d32' },
+  ADD_LOTS: { bg: '#f5f5f5', color: '#424242' },
+  CLOSED: { bg: '#eceff1', color: '#78909c' },
+  CANCELLED: { bg: '#ffebee', color: '#c62828' },
+};

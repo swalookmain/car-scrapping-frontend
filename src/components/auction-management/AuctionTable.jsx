@@ -3,6 +3,7 @@ import {
   Box,
   Button,
   Checkbox,
+  Chip,
   CircularProgress,
   Divider,
   FormControlLabel,
@@ -23,9 +24,11 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import EditIcon from '@mui/icons-material/Edit';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
+import ChecklistIcon from '@mui/icons-material/Checklist';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { validateFileSize, MAX_FILE_SIZE_LABEL } from '../../utils/fileValidation';
 import NormalTable from '../../ui/NormalTable';
@@ -36,7 +39,7 @@ import ConfirmDialog from '../../ui/ConfirmDialog';
 import { auctionsApi } from '../../services/api';
 import inputSx from '../../services/inputStyles';
 import LotLifecycleModal from './lifecycle/LotLifecycleModal';
-import { LIFECYCLE_ACTIONS, ACTION_LABELS, hasAction } from './lifecycle/lotLifecycleConstants';
+import { NEXT_STEP_COLORS } from './lifecycle/lotLifecycleConstants';
 import AuthorizationLetterWizard from '../authorization-letters/AuthorizationLetterWizard';
 import AuthorizationLetterStatus from '../authorization-letters/AuthorizationLetterStatus';
 import AuctionViewModal from './AuctionViewModal';
@@ -128,6 +131,7 @@ const emptyOfficers = (auctionerName = 'MSTC') => [
 
 const AuctionTable = () => {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const tableRef = useRef(null);
   const [page, setPage] = useState(0);
   const { fromDate, toDate, onFromDateChange, onToDateChange, dateParams } = useDateRange(setPage);
@@ -162,7 +166,8 @@ const AuctionTable = () => {
   const [openViewModal, setOpenViewModal] = useState(false);
   const [viewAuction, setViewAuction] = useState(null);
   const [initialAuctionStepPayload, setInitialAuctionStepPayload] = useState(null);
-  const [lifecycleModal, setLifecycleModal] = useState({ open: false, action: null });
+  const [viewInitialStep, setViewInitialStep] = useState(0);
+  const [lifecycleModal, setLifecycleModal] = useState({ open: false, action: null, auctionId: null });
   const [authLetterWizard, setAuthLetterWizard] = useState({ open: false, auctionId: null });
   const [letterPreview, setLetterPreview] = useState({ open: false, html: '', loading: false });
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -179,7 +184,7 @@ const AuctionTable = () => {
     setImagesByLotIndex({});
     setCopyCommon(false);
     setInitialAuctionStepPayload(null);
-    setLifecycleModal({ open: false, action: null });
+    setLifecycleModal({ open: false, action: null, auctionId: null });
     setCommonVehicle({
       vehicleType: 'CAR',
       make: '',
@@ -219,6 +224,41 @@ const AuctionTable = () => {
       return { data: items, total: res?.meta?.total ?? items.length };
     },
   });
+
+  /** Opens the auction view on the "Lots & steps" tab where each lot shows its journey */
+  const openManageSteps = useCallback(async (row) => {
+    try {
+      const res = await auctionsApi.getById(row._id || row.id);
+      setViewInitialStep(2);
+      setViewAuction(res?.data || res);
+      setOpenViewModal(true);
+    } catch (err) {
+      console.error('Failed to load auction for lot steps', err);
+      toast.error(err?.response?.data?.message || 'Failed to load auction');
+    }
+  }, []);
+
+  const handleNextStepClick = useCallback(
+    (row) => {
+      const next = row?.nextStep;
+      if (!next) return;
+      if (next.action) {
+        setLifecycleModal({ open: true, action: next.action, auctionId: row._id || row.id });
+      } else if (next.key === 'READY_FOR_YARD') {
+        navigate('/yard');
+      } else {
+        openManageSteps(row);
+      }
+    },
+    [navigate, openManageSteps],
+  );
+
+  const handleLifecycleActionFromView = useCallback((id, action) => {
+    setOpenViewModal(false);
+    setViewAuction(null);
+    setViewInitialStep(0);
+    setLifecycleModal({ open: true, action, auctionId: id });
+  }, []);
 
   const rows = useMemo(() => {
     const items = auctionResult?.data ?? [];
@@ -570,14 +610,40 @@ const AuctionTable = () => {
           {
             field: 'vehicleLocation',
             headerName: 'Vehicle Location',
-            width: '16%',
+            width: '14%',
             render: (row) => row.vehicleLocation || row.auctionLocation || '—',
           },
           {
             field: 'auctionSummary',
             headerName: 'Lot status',
-            width: '18%',
+            width: '16%',
             render: (row) => row.auctionSummary || row.status || 'Pending',
+          },
+          {
+            field: 'nextStep',
+            headerName: 'Next step',
+            width: '22%',
+            render: (row) => {
+              const next = row.nextStep;
+              if (!next) return '—';
+              const colors = NEXT_STEP_COLORS[next.key] || NEXT_STEP_COLORS.LOT_STATUS;
+              const clickable = next.key !== 'CLOSED' && next.key !== 'CANCELLED';
+              const suffix =
+                next.openLotCount > 1 ? ` (${next.openLotCount} of ${next.lotCount} lots)` : '';
+              return (
+                <Chip
+                  size="small"
+                  label={`${next.label}${suffix}`}
+                  onClick={clickable ? () => handleNextStepClick(row) : undefined}
+                  sx={{
+                    bgcolor: colors.bg,
+                    color: colors.color,
+                    fontWeight: 600,
+                    cursor: clickable ? 'pointer' : 'default',
+                  }}
+                />
+              );
+            },
           },
           {
             field: 'actions',
@@ -699,56 +765,16 @@ const AuctionTable = () => {
         <MenuItem
           onClick={() => {
             if (menuRow) {
-              setLifecycleModal({ open: true, action: LIFECYCLE_ACTIONS.UPDATE_LOT_STATUS });
+              openManageSteps(menuRow);
             }
             setMenuAnchorEl(null);
           }}
         >
           <ListItemIcon>
-            <PlaylistAddIcon fontSize="small" />
+            <ChecklistIcon fontSize="small" />
           </ListItemIcon>
-          <ListItemText>{ACTION_LABELS[LIFECYCLE_ACTIONS.UPDATE_LOT_STATUS]}</ListItemText>
+          <ListItemText>Manage lot steps</ListItemText>
         </MenuItem>
-        {hasAction(menuRow?.availableActions, LIFECYCLE_ACTIONS.UPDATE_PAYMENT) && (
-          <MenuItem
-            onClick={() => {
-              setLifecycleModal({ open: true, action: LIFECYCLE_ACTIONS.UPDATE_PAYMENT });
-              setMenuAnchorEl(null);
-            }}
-          >
-            <ListItemText>{ACTION_LABELS[LIFECYCLE_ACTIONS.UPDATE_PAYMENT]}</ListItemText>
-          </MenuItem>
-        )}
-        {hasAction(menuRow?.availableActions, LIFECYCLE_ACTIONS.UPDATE_DELIVERY) && (
-          <MenuItem
-            onClick={() => {
-              setLifecycleModal({ open: true, action: LIFECYCLE_ACTIONS.UPDATE_DELIVERY });
-              setMenuAnchorEl(null);
-            }}
-          >
-            <ListItemText>{ACTION_LABELS[LIFECYCLE_ACTIONS.UPDATE_DELIVERY]}</ListItemText>
-          </MenuItem>
-        )}
-        {hasAction(menuRow?.availableActions, LIFECYCLE_ACTIONS.ADD_GATE_PASS) && (
-          <MenuItem
-            onClick={() => {
-              setLifecycleModal({ open: true, action: LIFECYCLE_ACTIONS.ADD_GATE_PASS });
-              setMenuAnchorEl(null);
-            }}
-          >
-            <ListItemText>{ACTION_LABELS[LIFECYCLE_ACTIONS.ADD_GATE_PASS]}</ListItemText>
-          </MenuItem>
-        )}
-        {hasAction(menuRow?.availableActions, LIFECYCLE_ACTIONS.ADD_RCM) && (
-          <MenuItem
-            onClick={() => {
-              setLifecycleModal({ open: true, action: LIFECYCLE_ACTIONS.ADD_RCM });
-              setMenuAnchorEl(null);
-            }}
-          >
-            <ListItemText>{ACTION_LABELS[LIFECYCLE_ACTIONS.ADD_RCM]}</ListItemText>
-          </MenuItem>
-        )}
         <MenuItem
           sx={{ color: '#d32f2f' }}
           onClick={() => {
@@ -765,9 +791,16 @@ const AuctionTable = () => {
 
       <LotLifecycleModal
         open={lifecycleModal.open}
-        onClose={() => setLifecycleModal({ open: false, action: null })}
-        auctionId={menuRow?._id || menuRow?.id}
+        onClose={() => {
+          setLifecycleModal({ open: false, action: null, auctionId: null });
+          queryClient.invalidateQueries({ queryKey: ['auctions'] });
+        }}
+        auctionId={lifecycleModal.auctionId}
         actionType={lifecycleModal.action}
+        onGoToYard={() => {
+          setLifecycleModal({ open: false, action: null, auctionId: null });
+          navigate('/yard');
+        }}
         onCreateAuthLetter={(auctionId) =>
           setAuthLetterWizard({ open: true, auctionId })
         }
@@ -1556,9 +1589,14 @@ const AuctionTable = () => {
       <AuctionViewModal
         open={openViewModal}
         auction={viewAuction}
+        initialStep={viewInitialStep}
+        onLifecycleAction={handleLifecycleActionFromView}
+        onGoToYard={() => navigate('/yard')}
         onClose={() => {
           setOpenViewModal(false);
           setViewAuction(null);
+          setViewInitialStep(0);
+          queryClient.invalidateQueries({ queryKey: ['auctions'] });
         }}
         onCreateAuthLetter={(id) => setAuthLetterWizard({ open: true, auctionId: id })}
         onViewAuthLetterHtml={async (letterId) => {

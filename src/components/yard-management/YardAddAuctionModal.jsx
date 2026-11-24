@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
+  Alert,
   Box,
   Button,
   Checkbox,
@@ -55,6 +56,7 @@ const YardAddAuctionModal = ({ open, zones, onClose, onSaved }) => {
   );
 
   const lots = selectedAuction?.lots || [];
+  const lockedLotCount = lots.filter((l) => l.readyForYard === false).length;
 
   const selectedLot = useMemo(
     () => lots.find((l) => l.id === lotId) || null,
@@ -121,8 +123,8 @@ const YardAddAuctionModal = ({ open, zones, onClose, onSaved }) => {
         notes: notes.trim() || undefined,
       });
       toast.success(
-        res?.message ||
-          `Parked ${res?.created ?? selectedIds.length} vehicle(s)`,
+        `${res?.message || `Parked ${res?.created ?? selectedIds.length} vehicle(s)`}. Next: open the vehicle and press "Start dismantling".`,
+        { duration: 7000 },
       );
       onSaved?.();
       onClose?.();
@@ -169,8 +171,9 @@ const YardAddAuctionModal = ({ open, zones, onClose, onSaved }) => {
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <Typography variant="body2" color="text.secondary">
-            Only confirmed lots (deal done) are listed. Select a lot to park all
-            vehicles, or multi-select individuals.
+            A lot can be parked once it is Deal Done, fully paid and its gate pass is uploaded.
+            Lots that are not ready show greyed out with the reason. Select a lot to park all
+            vehicles, or pick individual vehicles.
           </Typography>
 
           {!auctions.length && (
@@ -217,14 +220,24 @@ const YardAddAuctionModal = ({ open, zones, onClose, onSaved }) => {
                 }
               >
                 {lots.map((l) => (
-                  <MenuItem key={l.id} value={l.id}>
+                  <MenuItem key={l.id} value={l.id} disabled={l.readyForYard === false}>
                     {l.lotName || l.lotNumber || l.id}
                     {l.lotNumber && l.lotName ? ` (${l.lotNumber})` : ''}
+                    {l.readyForYard === false
+                      ? ` — Locked: ${l.blockedReason || 'complete lot steps first'}`
+                      : ''}
                   </MenuItem>
                 ))}
               </TextField>
             </Grid>
           </Grid>
+
+          {lockedLotCount > 0 && (
+            <Alert severity="info">
+              {lockedLotCount} lot(s) in this auction cannot be parked yet. Finish payment and upload
+              the gate pass from <strong>Auctions → Manage lot steps</strong>, then come back here.
+            </Alert>
+          )}
 
           {selectedLot && (
             <Box

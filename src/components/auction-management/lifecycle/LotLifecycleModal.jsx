@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Box, Button, CircularProgress } from '@mui/material';
+import { Alert, Box, Button, CircularProgress } from '@mui/material';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import NormalModal from '../../../ui/NormalModal';
@@ -29,6 +29,7 @@ const LotLifecycleModal = ({
   onCreateAuthLetter,
   onViewAuthLetter,
   onDownloadAuthLetter,
+  onGoToYard,
 }) => {
   const queryClient = useQueryClient();
   const { data, isLoading, refetch } = useQuery({
@@ -154,6 +155,9 @@ const LotLifecycleModal = ({
     }
   };
 
+  const readyForYardCount = lots.filter((l) => l.readyForYard).length;
+  const anyReadyForYard = readyForYardCount > 0;
+
   const showSave = actionType === LIFECYCLE_ACTIONS.UPDATE_LOT_STATUS && editableLots.length > 0;
 
   return (
@@ -180,7 +184,7 @@ const LotLifecycleModal = ({
         </Box>
       }
     >
-      {auctionId && (
+      {auctionId && actionType === LIFECYCLE_ACTIONS.UPDATE_DELIVERY && (
         <Box sx={{ mb: 2, pb: 2, borderBottom: '1px solid #eee' }}>
           <AuthorizationLetterStatus
             auctionId={auctionId}
@@ -189,6 +193,23 @@ const LotLifecycleModal = ({
             onDownload={onDownloadAuthLetter}
           />
         </Box>
+      )}
+      {actionType === LIFECYCLE_ACTIONS.ADD_GATE_PASS && anyReadyForYard && (
+        <Alert
+          severity="success"
+          sx={{ mb: 2 }}
+          action={
+            onGoToYard ? (
+              <Button color="inherit" size="small" onClick={onGoToYard}>
+                Go to Yard
+              </Button>
+            ) : null
+          }
+        >
+          {readyForYardCount === lots.filter((l) => l.outcomeStatus === 'DEAL_DONE').length
+            ? 'All deal-done lots are paid and have a gate pass. You can park the vehicles in the yard now.'
+            : `${readyForYardCount} lot(s) are ready to park in the yard.`}
+        </Alert>
       )}
       {renderContent()}
     </NormalModal>

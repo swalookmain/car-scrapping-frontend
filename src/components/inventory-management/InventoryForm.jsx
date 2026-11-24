@@ -12,6 +12,7 @@ import {
 import NormalModal from '../../ui/NormalModal';
 import inputSx, { autocompleteSx } from '../../services/inputStyles';
 import { booksDateInputProps, useBooksDateBounds } from '../../hooks/useBooksDateBounds';
+import FlowTrail from '../common/FlowTrail';
 import InventoryPartRow from './InventoryPartRow';
 import InventoryPartPicker from './InventoryPartPicker';
 import { useInventoryForm } from './useInventoryForm';
@@ -97,6 +98,17 @@ const InventoryForm = forwardRef(({ onSubmit, readOnly = false, materials = [], 
       }
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+        {!editMode && selectedYardVehicleId && (
+          <FlowTrail
+            current={
+              yardStatus === 'DISMANTLING_IN_PROGRESS' || yardStatus === 'DISMANTLED'
+                ? 'PARTS'
+                : yardStatus === 'PARKED'
+                  ? 'DISMANTLING'
+                  : 'YARD'
+            }
+          />
+        )}
         {!editMode && (
           <Box
             sx={{

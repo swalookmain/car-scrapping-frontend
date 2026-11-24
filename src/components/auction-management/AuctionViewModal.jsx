@@ -19,8 +19,11 @@ import DocumentPreview from '../../ui/DocumentPreview';
 import { auctionsApi, authorizationLettersApi } from '../../services/api';
 import AuthorizationLetterStatus from '../authorization-letters/AuthorizationLetterStatus';
 import tokenStorage from '../../services/tokenStorage';
+import LotJourneyStepper from './lifecycle/LotJourneyStepper';
+import FlowTrail from '../common/FlowTrail';
+import { NEXT_STEP_TO_TRAIL_STAGE } from './lifecycle/lotLifecycleConstants';
 
-const VIEW_STEPS = ['Auction details', 'Lots & vehicles', 'Documents'];
+const VIEW_STEPS = ['Auction details', 'Lots & vehicles', 'Lot steps & documents'];
 
 const VEHICLE_PHOTO_LABELS = {
   vehicleFront: 'Front',
@@ -126,8 +129,11 @@ const AuctionViewModal = ({
   onClose,
   onCreateAuthLetter,
   onViewAuthLetterHtml,
+  initialStep = 0,
+  onLifecycleAction,
+  onGoToYard,
 }) => {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(initialStep);
   const [vehicleImages, setVehicleImages] = useState({});
   const [imagesLoading, setImagesLoading] = useState(false);
   const [imagesLoaded, setImagesLoaded] = useState(false);
@@ -159,13 +165,13 @@ const AuctionViewModal = ({
       resetState();
       return;
     }
-    setStep(0);
+    setStep(initialStep);
     setExpandedLotId(null);
     setLifecycle(null);
     setLifecycleLoaded(false);
     setVehicleImages({});
     setImagesLoaded(false);
-  }, [open, auctionId, resetState]);
+  }, [open, auctionId, resetState, initialStep]);
 
   const lots = useMemo(
     () => (Array.isArray(auction?.lots) ? auction.lots : []),
@@ -276,7 +282,7 @@ const AuctionViewModal = ({
   const stepTitles = [
     'Auction details',
     'Lots & vehicles',
-    'Documents',
+    'Lot steps & documents',
   ];
 
   return (
@@ -622,6 +628,22 @@ const AuctionViewModal = ({
                         )}
                       </Box>
 
+                      {NEXT_STEP_TO_TRAIL_STAGE[lot.nextStep?.key] && (
+                        <FlowTrail current={NEXT_STEP_TO_TRAIL_STAGE[lot.nextStep.key]} />
+                      )}
+
+                      <LotJourneyStepper
+                        journey={lot.journey}
+                        readyForYard={lot.readyForYard}
+                        yardBlockedReason={lot.yardBlockedReason}
+                        onAction={
+                          onLifecycleAction
+                            ? (action) => onLifecycleAction(auctionId, action)
+                            : undefined
+                        }
+                        onGoToYard={onGoToYard}
+                      />
+
                       <DetailGrid
                         rows={[
                           [
@@ -792,6 +814,9 @@ AuctionViewModal.propTypes = {
   onClose: PropTypes.func.isRequired,
   onCreateAuthLetter: PropTypes.func,
   onViewAuthLetterHtml: PropTypes.func,
+  initialStep: PropTypes.number,
+  onLifecycleAction: PropTypes.func,
+  onGoToYard: PropTypes.func,
 };
 
 export default AuctionViewModal;
