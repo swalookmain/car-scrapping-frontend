@@ -43,7 +43,7 @@ export const STEP_HELP = {
   [LIFECYCLE_ACTIONS.UPDATE_LOT_STATUS]:
     'Tell us what happened to this lot in the auction. Choose Deal Done if you won it.',
   [LIFECYCLE_ACTIONS.UPDATE_PAYMENT]:
-    'Add each payment you make for this lot. Keep going until "Left to pay" is 0.',
+    'Add each payment you make for this lot. Keep going until "Left to pay" reaches 0.',
   [LIFECYCLE_ACTIONS.UPDATE_DELIVERY]:
     'Add the delivery order number and the last date you can lift the vehicles.',
   [LIFECYCLE_ACTIONS.ADD_GATE_PASS]:

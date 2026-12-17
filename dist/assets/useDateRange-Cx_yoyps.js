@@ -1,0 +1,1 @@
+import{r}from"./vendor-router-CyXcnGFc.js";function u(n){const[t,s]=r.useState(""),[e,D]=r.useState(""),c=a=>{s(a),n?.(0)},m=a=>{D(a),n?.(0)},o={};return t&&(o.fromDate=t),e&&(o.toDate=e),{fromDate:t,toDate:e,onFromDateChange:c,onToDateChange:m,dateParams:o}}export{u};

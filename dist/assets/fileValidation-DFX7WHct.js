@@ -1,0 +1,1 @@
+import{z as r}from"./index-CGBcQGfN.js";const t=5*1024*1024,o="5 MB (Max Allowed)";function i(e){return e&&e.size>t?(r.error(`"${e.name}" exceeds the 5 MB limit. Max 5 MB allowed.`),!1):!0}export{o as M,i as v};

@@ -665,10 +665,14 @@ const AuctionViewModal = ({
                               : null,
                           ],
                           [
-                            'Amount left',
-                            lot.payment?.amountLeft != null
-                              ? `₹${Number(lot.payment.amountLeft).toLocaleString('en-IN')}`
-                              : null,
+                            'Left to pay',
+                            (() => {
+                              const balance = Number(lot.deal?.balanceAmount ?? 0);
+                              const penalty = Number(lot.payment?.penaltyAmount ?? 0);
+                              const paid = Number(lot.payment?.amountPaidTotal ?? 0);
+                              const left = Math.max(0, Math.round((balance + penalty - paid) * 100) / 100);
+                              return `₹${left.toLocaleString('en-IN')}`;
+                            })(),
                           ],
                           [
                             'Delivery approved',

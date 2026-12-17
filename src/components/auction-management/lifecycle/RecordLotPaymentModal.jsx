@@ -18,7 +18,13 @@ const RecordLotPaymentModal = ({ open, onClose, lot, auctionId }) => {
   const [transferDate, setTransferDate] = useState(new Date().toISOString().slice(0, 10));
   const [remark, setRemark] = useState('');
 
-  const outstanding = lot?.payment?.amountLeft ?? lot?.deal?.balanceAmount ?? 0;
+  const balance = lot?.deal?.balanceAmount ?? 0;
+  const penalty = lot?.payment?.penaltyAmount ?? 0;
+  const paid = lot?.payment?.amountPaidTotal ?? 0;
+  const outstanding = Math.max(
+    0,
+    Math.round((balance + penalty - paid) * 100) / 100,
+  );
   const lotId = lot?._id || lot?.id;
 
   const mutation = useMutation({

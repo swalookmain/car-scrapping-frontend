@@ -107,9 +107,10 @@ const LotPaymentPanel = ({ lots, auctionId, readOnly = false }) => {
         const payColors = PAYMENT_STATUS_COLORS[lot.payment?.paymentStatus] || PAYMENT_STATUS_COLORS.NOT_PAID;
         const balance = lot.deal?.balanceAmount ?? 0;
         const penalty = lot.payment?.penaltyAmount ?? 0;
-        const totalDue = Math.round((balance + penalty) * 100) / 100;
+        const totalToPay = Math.round((balance + penalty) * 100) / 100;
         const paid = lot.payment?.amountPaidTotal ?? 0;
-        const left = lot.payment?.amountLeft ?? totalDue;
+        // Always derive from totals — stored amountLeft can be stale (schema default 0).
+        const left = Math.max(0, Math.round((totalToPay - paid) * 100) / 100);
 
         return (
           <LotAccordionPanel key={lot._id || lot.id} lot={lot}>
@@ -137,11 +138,16 @@ const LotPaymentPanel = ({ lots, auctionId, readOnly = false }) => {
               )}
             </Box>
             <AmountSummaryChips
-              total={totalDue}
+              total={totalToPay}
               penalty={penalty}
               paid={paid}
               outstanding={left}
-              labels={{ total: 'Total due', penalty: 'Penalty', paid: 'Paid', outstanding: 'Left to pay' }}
+              labels={{
+                total: 'Total to pay',
+                penalty: 'Penalty',
+                paid: 'Paid',
+                outstanding: 'Left to pay',
+              }}
             />
             {lot.payments?.length > 0 && (
               <Table size="small" sx={{ mt: 2 }}>
